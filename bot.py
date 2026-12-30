@@ -52,9 +52,12 @@ def parse_link_time(text):
     e = to_sec(times[1]) if len(times) > 1 else s + 60
     return url, s, e
 async def download_yt(url, out, quality="2160"):
-    cmd = ["yt-dlp", "-f", f"bestvideo[height<={quality}]+bestaudio/best[height<={quality}]/best", "--merge-output-format", "mp4", "-o", out, url]
-    return await asyncio.to_thread(run, cmd)
-
+    cmd1 = ["yt-dlp", "-f", f"bestvideo[height<={quality}]+bestaudio/best[height<={quality}]/best", "--merge-output-format", "mp4", "-o", out, url]
+    ok = await asyncio.to_thread(run, cmd1)
+    if ok and os.path.exists(out):
+        return True
+    cmd2 = ["yt-dlp", "-f", "bestvideo+bestaudio/best", "--merge-output-format", "mp4", "-o", out, url]
+    return await asyncio.to_thread(run, cmd2)
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.message.from_user.id
     if ALLOWED_USERS and uid not in ALLOWED_USERS:
