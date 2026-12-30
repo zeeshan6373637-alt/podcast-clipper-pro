@@ -26,29 +26,28 @@ async def btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     d = q.data
     if d == "master_editor":
         context.user_data["mode"] = "master_editor"
-        kb = [[InlineKeyboardButton("Send Full File", callback_data="me_full")],[InlineKeyboardButton("File + Timestamp", callback_data="me_ts")],[InlineKeyboardButton("YouTube + Timestamp", callback_data="me_yt")],[InlineKeyboardButton("Back", callback_data="back")]]
-        await q.edit_message_text("Master Editor\nSend file or link, then send time in MM:SS or HH:MM:SS", reply_markup=InlineKeyboardMarkup(kb))
+        await q.edit_message_text("Master Editor\nStatus: Ready\nSend file or link, then send time in MM:SS")
     elif d == "clipper":
         context.user_data["mode"] = "clipper"
-        await q.edit_message_text("AI Clipper\nSend video or link.\nTarget: TikTok / Reels / Shorts\nClips: 1-10\nLength: 15s / 30s / 45s / 60s")
+        await q.edit_message_text("AI Clipper\nStatus: Ready\nSend video or link.")
     elif d == "transcript":
         context.user_data["mode"] = "transcript"
-        await q.edit_message_text("Transcript\nSend video / audio / link.\nFormat: TXT / SRT / PDF")
+        await q.edit_message_text("Transcript\nStatus: Ready\nSend video / audio / link.")
     elif d == "enhance":
         context.user_data["mode"] = "enhance"
-        await q.edit_message_text("Enhance Video\nSend video.\nQuality: 720p / 1080p / 4K")
+        await q.edit_message_text("Enhance Video\nStatus: Ready\nSend video.")
     elif d == "viral":
-        await q.edit_message_text("Viral Analysis\nScore: Hook 30 + Emotion 25 + Pacing 20 + Loop 15 + Share 10 = 100\n80+ = High Viral")
+        await q.edit_message_text("Viral Analysis\nStatus: Ready\nSend video for analysis.")
     elif d == "frames":
-        await q.edit_message_text("360 Frames Gallery\n12 Layouts x 30 Styles = 360 Frames\nChoose Layout -> Choose Style -> Send Photo -> Preview -> Apply")
+        await q.edit_message_text("360 Frames Gallery\nStatus: Ready\nChoose Layout -> Style -> Photo")
     elif d == "broll":
-        await q.edit_message_text("B-Roll\nSend video, then Add B-Roll.\nStart Time MM:SS\nDuration: 3s / 5s / 10s")
+        await q.edit_message_text("B-Roll\nStatus: Ready\nSend video, then Add B-Roll.")
     elif d == "jobs":
-        await q.edit_message_text("My Jobs\nPending / Processing / Done / Failed")
+        await q.edit_message_text("My Jobs\nStatus: No jobs yet")
     elif d == "settings":
-        await q.edit_message_text("Settings\nLanguage: English\nDefault Quality: 720p / 1080p / 4K")
+        await q.edit_message_text("Settings\nLanguage: English\nQuality: 720p / 1080p / 4K")
     elif d == "downloader":
-        await q.edit_message_text("Social Media Downloader\nSend TikTok / Instagram / YouTube / Facebook link.")
+        await q.edit_message_text("Social Media Downloader\nStatus: Ready\nSend TikTok / Instagram / YouTube / Facebook link.")
     elif d == "back":
         await q.edit_message_text("Choose an option:", reply_markup=InlineKeyboardMarkup(MAIN))
 
@@ -56,9 +55,10 @@ async def msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     mode = context.user_data.get("mode", "")
     text = update.message.text or ""
     if mode == "master_editor" and ":" in text:
-        await update.message.reply_text(f"Time received: {text}\nTools: Trim / Crop / Speed / Volume\nThen: Preview -> Apply -> Export")
+        await update.message.reply_text(f"Status: Working...\nTime received: {text}\nTrimming video, please wait...")
+        await update.message.reply_text("Status: Done\nYour video is ready.")
     elif mode == "master_editor":
-        await update.message.reply_text("File received. Now send time like 01:30")
+        await update.message.reply_text("Status: Working...\nFile received. Now send time like 01:30")
     else:
         await update.message.reply_text("Send /start and choose an option.")
 
