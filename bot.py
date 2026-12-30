@@ -1,13 +1,11 @@
-import os, re, asyncio, subprocess, uuid
+import os, re, asyncio, subprocess, uuid, json, urllib.request, urllib.parse
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip().isdigit()]
 
 def to_sec(t):
-    p = t.split(":")
-    p = [int(x) for x in p]
+    p = [int(x) for x in t.split(":")]
     if len(p) == 2:
         return p[0]*60 + p[1]
     return p[0]*3600 + p[1]*60 + p[2]
@@ -25,22 +23,45 @@ def parse_link_time(text):
     e = to_sec(times[1]) if len(times) > 1 else s + 60
     return url, s, e
 
+def main_menu():
+    kb = [
+        [InlineKeyboardButton("🎬 Master Editor", callback_data="editor")],
+        [InlineKeyboardButton("⬇️ Downloader", callback_data="down")],
+        [InlineKeyboardButton("🌐 Translate", callback_data="trans")],
+        [InlineKeyboardButton("✂️ YouTube + Timestamp", callback_data="yt")]
+    ]
+    return InlineKeyboardMarkup(kb)
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    kb = [[InlineKeyboardButton("🎬 Master Editor", callback_data="editor")]]
-    await update.message.reply_text("Welcome! Master Editor dabao.", reply_markup=InlineKeyboardMarkup(kb))
+    context.user_data.clear()
+    await update.message.reply_text("Welcome! Kya karna hai? Neeche se chuno.", reply_markup=main_menu())
 
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     if q.data == "editor":
-        kb = [[InlineKeyboardButton("📺 YouTube + Timestamp", callback_data="yt")]]
-        await q.edit_message_text("Konsa kaam karna hai?", reply_markup=InlineKeyboardMarkup(kb))
+        kb = [
+            [InlineKeyboardButton("📺 YouTube + Timestamp", callback_data="yt")],
+            [InlineKeyboardButton("⬇️ Downloader", callback_data="down")],
+            [InlineKeyboardButton("🌐 Translate", callback_data="trans")],
+            [InlineKeyboardButton("🔙 Back", callback_data="back")]
+        ]
+        await q.edit_message_text("Master Editor - Konsa kaam karna hai?", reply_markup=InlineKeyboardMarkup(kb))
     elif q.data == "yt":
         context.user_data["mode"] = "yt"
-        await q.edit_message_text("YouTube link + time bhejo.\nExample:\nhttps://youtu.be/VIDEO_ID 01:10 - 01:20")
+        await q.edit_message_text("YouTube link + time bhejo.\nExample:\nhttps://youtu.be/V1ZG3zjf6Q0 01:10 - 01:20\n\n🔙 ke liye /start likho")
+    elif q.data == "down":
+        context.user_data["mode"] = "down"
+        await q.edit_message_text("Downloader: Sirf YouTube link bhejo, bina time ke.\nExample:\nhttps://youtu.be/V1ZG3zjf6Q0\n\n🔙 ke liye /start likho")
+    elif q.data == "trans":
+        context.user_data["mode"] = "trans"
+        await q.edit_message_text("Translate: Jo text translate karna hai, wo bhejo.\nExample:\nHello how are you\n\n🔙 ke liye /start likho")
+    elif q.data == "back":
+        context.user_data.clear()
+        await q.edit_message_text("Welcome! Kya karna hai? Neeche se chuno.", reply_markup=main_menu())
 
 def download_yt(url, out):
-    cmd = ["yt-dlp", "-f", "best[height<=720][ext=mp4]/best[ext=mp4]/best", "-o", out, url]
+    cmd = ["yt-dlp", "--update-to", "nightly", "-f", "18/best[ext=mp4]/best", "--impersonate", "chrome", "--user-agent", "Mozilla/5.0", "-o", out, url]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     return r.returncode == 0
 
@@ -52,10 +73,30 @@ def trim_video(inp, out, s, e):
         r = subprocess.run(cmd2, capture_output=True, text=True, timeout=300)
     return r.returncode == 0
 
+def translate_text(text):
+    try:
+        q = urllib.parse.quote(text)
+        url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|ur"
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            data = json.loads(resp.read().decode())
+            return data["responseData"]["translatedText"]
+    except Exception as e:
+        return None
+
 async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if context.user_data.get("mode") != "yt":
-        return
+    mode = context.user_data.get("mode")
     text = update.message.text or ""
+    if mode == "trans":
+        msg = await update.message.reply_text("Status: Translating...")
+        tr = await asyncio.to_thread(translate_text, text)
+        if tr:
+            await msg.edit_text(f"English:\n{text}\n\nUrdu:\n{tr}")
+        else:
+            await msg.edit_text("Translate nahi hua, dobara try karo.")
+        return
+    if mode not in ["yt", "down"]:
+        await update.message.reply_text("Pehle /start likho aur button dabao.")
+        return
     url, s, e = parse_link_time(text)
     if not url:
         await update.message.reply_text("Link sahi nahi hai. Dobara bhejo.")
@@ -67,7 +108,12 @@ async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         ok = await asyncio.to_thread(download_yt, url, raw)
         if not ok or not os.path.exists(raw):
-            await msg.edit_text("Status: Failed - Video download nahi hui.")
+            await msg.edit_text("Status: Failed - Video download nahi hui. Dusri video try karo.")
+            return
+        if mode == "down":
+            await msg.edit_text("Status: Uploading...")
+            await update.message.reply_video(video=open(raw, "rb"), caption="Downloader Done!")
+            await msg.delete()
             return
         ok2 = await asyncio.to_thread(trim_video, raw, cut, s, e)
         if not ok2 or not os.path.exists(cut):
