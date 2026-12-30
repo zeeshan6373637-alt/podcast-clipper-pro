@@ -1,91 +1,72 @@
 import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
-import yt_dlp
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-user_mode = {}
+TOKEN = os.getenv("BOT_TOKEN")
+
+MAIN = [
+    [InlineKeyboardButton("Social Media Downloader", callback_data="downloader")],
+    [InlineKeyboardButton("Master Editor", callback_data="master_editor")],
+    [InlineKeyboardButton("AI Clipper", callback_data="clipper")],
+    [InlineKeyboardButton("Transcript", callback_data="transcript")],
+    [InlineKeyboardButton("Enhance Video", callback_data="enhance")],
+    [InlineKeyboardButton("Viral Analysis", callback_data="viral")],
+    [InlineKeyboardButton("360 Frames Gallery", callback_data="frames")],
+    [InlineKeyboardButton("B-Roll", callback_data="broll")],
+    [InlineKeyboardButton("My Jobs", callback_data="jobs")],
+    [InlineKeyboardButton("Help & Settings", callback_data="settings")],
+]
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    keyboard = [
-        [InlineKeyboardButton("⬇️ Downloader", callback_data="downloader")],
-        [InlineKeyboardButton("✂️ Master Editor", callback_data="editor")]
-    ]
-    await update.message.reply_text("🔥 Welcome to MAI BOT\n\nNeeche se select karo:", reply_markup=InlineKeyboardMarkup(keyboard))
+    await update.message.reply_text("Welcome to Podcast Studio Bot.\nChoose an option:", reply_markup=InlineKeyboardMarkup(MAIN))
 
-async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
-    uid = q.from_user.id
-    if q.data == "downloader":
-        user_mode[uid] = "downloader"
-        await q.message.reply_text("⬇️ Downloader ON hai\n\nAb koi bhi link bhejo - YouTube, Instagram, TikTok, Facebook")
-    elif q.data == "editor":
-        user_mode[uid] = "editor"
-        keyboard = [
-            [InlineKeyboardButton("🎵 Audio Banao", callback_data="edit_audio")],
-            [InlineKeyboardButton("📹 Video Hi Chahiye", callback_data="edit_video")]
-        ]
-        await q.message.reply_text("✂️ Master Editor ON hai\n\nPehle ye batao kya chahiye:", reply_markup=InlineKeyboardMarkup(keyboard))
-    elif q.data in ["edit_audio", "edit_video"]:
-        user_mode[uid] = q.data
-        await q.message.reply_text("✅ Ho gaya select.\n\nAb link bhejo, main usi hisab se bhejunga.")
+    d = q.data
+    if d == "master_editor":
+        context.user_data["mode"] = "master_editor"
+        kb = [[InlineKeyboardButton("Send Full File", callback_data="me_full")],[InlineKeyboardButton("File + Timestamp", callback_data="me_ts")],[InlineKeyboardButton("YouTube + Timestamp", callback_data="me_yt")],[InlineKeyboardButton("Back", callback_data="back")]]
+        await q.edit_message_text("Master Editor\nSend file or link, then send time in MM:SS or HH:MM:SS", reply_markup=InlineKeyboardMarkup(kb))
+    elif d == "clipper":
+        context.user_data["mode"] = "clipper"
+        await q.edit_message_text("AI Clipper\nSend video or link.\nTarget: TikTok / Reels / Shorts\nClips: 1-10\nLength: 15s / 30s / 45s / 60s")
+    elif d == "transcript":
+        context.user_data["mode"] = "transcript"
+        await q.edit_message_text("Transcript\nSend video / audio / link.\nFormat: TXT / SRT / PDF")
+    elif d == "enhance":
+        context.user_data["mode"] = "enhance"
+        await q.edit_message_text("Enhance Video\nSend video.\nQuality: 720p / 1080p / 4K")
+    elif d == "viral":
+        await q.edit_message_text("Viral Analysis\nScore: Hook 30 + Emotion 25 + Pacing 20 + Loop 15 + Share 10 = 100\n80+ = High Viral")
+    elif d == "frames":
+        await q.edit_message_text("360 Frames Gallery\n12 Layouts x 30 Styles = 360 Frames\nChoose Layout -> Choose Style -> Send Photo -> Preview -> Apply")
+    elif d == "broll":
+        await q.edit_message_text("B-Roll\nSend video, then Add B-Roll.\nStart Time MM:SS\nDuration: 3s / 5s / 10s")
+    elif d == "jobs":
+        await q.edit_message_text("My Jobs\nPending / Processing / Done / Failed")
+    elif d == "settings":
+        await q.edit_message_text("Settings\nLanguage: English\nDefault Quality: 720p / 1080p / 4K")
+    elif d == "downloader":
+        await q.edit_message_text("Social Media Downloader\nSend TikTok / Instagram / YouTube / Facebook link.")
+    elif d == "back":
+        await q.edit_message_text("Choose an option:", reply_markup=InlineKeyboardMarkup(MAIN))
 
-def download_any(url, want_audio=False):
-    tries = [
-        {"format": "bestaudio/best" if want_audio else "mp4[height<=720]+bestaudio/best[height<=720]/best", "client": ["android"]},
-        {"format": "bestaudio/best" if want_audio else "mp4/best/best", "client": ["web"]},
-        {"format": "bestaudio/best", "client": ["android", "web"]},
-    ]
-    last_error = ""
-    for t in tries:
-        try:
-            ydl_opts = {
-                "format": t["format"],
-                "outtmpl": "video.%(ext)s",
-                "quiet": True,
-                "noplaylist": True,
-                "merge_output_format": "mp4",
-                "extractor_args": {"youtube": {"player_client": t["client"]}},
-                "http_headers": {"User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36"},
-            }
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-                filename = ydl.prepare_filename(info)
-            return filename, ""
-        except Exception as e:
-            last_error = str(e)
-            continue
-    return None, last_error
-
-async def handle_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    url = update.message.text.strip()
-    uid = update.message.from_user.id
-    mode = user_mode.get(uid, "downloader")
-    if "http://" not in url and "https://" not in url:
-        await update.message.reply_text("Yaar koi link bhejo.")
-        return
-    want_audio = (mode == "edit_audio")
-    msg = await update.message.reply_text("⏳ Kaam ho raha hai, thoda wait karo...")
-    filename, err = download_any(url, want_audio)
-    if not filename:
-        await msg.edit_text(f"❌ Download nahi hua.\n\nYouTube ne is link ko rok diya hai.\nInstagram / TikTok ka link try karo.")
-        return
-    try:
-        if want_audio or filename.endswith(".mp3") or filename.endswith(".m4a"):
-            await update.message.reply_audio(audio=open(filename, "rb"), caption="✅ Master Editor se Audio ban gaya!")
-        else:
-            await update.message.reply_video(video=open(filename, "rb"), caption="✅ Ho gaya! MAI BOT se download hua.")
-        os.remove(filename)
-        await msg.delete()
-    except Exception as e:
-        await msg.edit_text(f"❌ Bhejne me error: {e}")
+async def msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    mode = context.user_data.get("mode", "")
+    text = update.message.text or ""
+    if mode == "master_editor" and ":" in text:
+        await update.message.reply_text(f"Time received: {text}\nTools: Trim / Crop / Speed / Volume\nThen: Preview -> Apply -> Export")
+    elif mode == "master_editor":
+        await update.message.reply_text("File received. Now send time like 01:30")
+    else:
+        await update.message.reply_text("Send /start and choose an option.")
 
 def main():
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(button))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_link))
+    app.add_handler(CallbackQueryHandler(btn))
+    app.add_handler(MessageHandler(filters.TEXT | filters.VIDEO | filters.Document.ALL | filters.AUDIO, msg))
     app.run_polling()
 
 if __name__ == "__main__":
