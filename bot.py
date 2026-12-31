@@ -452,8 +452,16 @@ async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("User " + str(aid) + " Admin ban gaya.")
         except:
             await update.message.reply_text("ID sahi
-                if mode == "remove_admin" and is_owner(uid):
-        try:
+                    if mode == "remove_admin" and is_owner(uid):
+        aid_text = text.strip()
+        if aid_text.isdigit():
+            aid = int(aid_text)
+            ADMIN_IDS[:] = [x for x in ADMIN_IDS if x != aid]
+            await update.message.reply_text("User " + str(aid) + " Admin se hata diya.")
+        if not aid_text.isdigit():
+            await update.message.reply_text("ID sahi nahi hai.")
+        context.user_data["mode"] = None
+        return
             aid = int(text.strip())
             if aid in ADMIN_IDS:
                 ADMIN_IDS.remove(aid)
