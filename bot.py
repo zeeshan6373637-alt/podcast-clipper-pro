@@ -3,7 +3,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
 
 TOKEN = os.getenv("BOT_TOKEN")
-OWNER_ID = 123456789
+OWNER_ID = 9271498236
 ADMIN_IDS = [OWNER_ID]
 
 def is_owner(uid):
