@@ -374,9 +374,25 @@ async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ur = await asyncio.to_thread(translate_text, tr[:450], "en", "ur")
         await msg.edit_text(f"📝 Transcript:\n\nEnglish:\n{tr[:1500]}\n\nUrdu:\n{(ur or '')[:1500]}")
         return
-        if mode == "enhance":
+            if mode == "enhance":
         url, s, e = parse_link_time(text)
         if not url:
+            await update.message.reply_text("Link bhejo."); return
+        msg = await update.message.reply_text("Status: Enhancing...")
+        uid2 = str(uuid.uuid4())[:8]; raw = f"/tmp/raw_{uid2}.mp4"; out = f"/tmp/out_{uid2}.mp4"
+        okd = await asyncio.to_thread(download_yt, url, raw)
+        if not okd:
+            await msg.edit_text("Download nahi hui."); return
+        ok2 = await asyncio.to_thread(enhance_video, raw, out)
+        if not ok2:
+            await msg.edit_text("Enhance nahi hua."); return
+        use_credit(uid)
+        await update.message.reply_video(video=open(out, "rb"), caption="⚡ Enhance Done!")
+        await msg.delete()
+        for f in [raw, out]:
+            try: os.remove(f)
+            except: pass
+        return
             await update.message.reply_text("Link bhejo."); return
         msg = await update.message.reply_text("Status: Enhancing...")
         uid2 = str(uuid.uuid4())[:8]; raw = f"/tmp/raw_{uid2}.mp4"; out = f"/tmp/out_{uid2}.mp4"
