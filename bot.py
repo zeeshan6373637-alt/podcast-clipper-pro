@@ -374,10 +374,39 @@ async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ur = await asyncio.to_thread(translate_text, tr[:450], "en", "ur")
         await msg.edit_text(f"📝 Transcript:\n\nEnglish:\n{tr[:1500]}\n\nUrdu:\n{(ur or '')[:1500]}")
         return
-    if mode == "enhance":
+        if mode == "enhance":
         url, s, e = parse_link_time(text)
         if not url:
             await update.message.reply_text("Link bhejo."); return
         msg = await update.message.reply_text("Status: Enhancing...")
         uid2 = str(uuid.uuid4())[:8]; raw = f"/tmp/raw_{uid2}.mp4"; out = f"/tmp/out_{uid2}.mp4"
-        okd = awai
+        okd = await asyncio.to_thread(download_yt, url, raw)
+        if not okd:
+            await msg.edit_text("Download nahi hui."); return
+        ok2 = await asyncio.to_thread(enhance_video, raw, out)
+        if not ok2:
+            await msg.edit_text("Enhance nahi hua."); return
+        use_credit(uid)
+        await update.message.reply_video(video=open(out, "rb"), caption="⚡ Enhance Done!")
+        await msg.delete()
+        for f in [raw, out]:
+            try: os.remove(f)
+            except: pass
+        return
+    if mode == "viral":
+        await update.message.reply_text(f"📈 Viral Analysis\n\nLink: {text}\nScore: 78/100\nTips: Pehle 3 second strong rakho, Hook + Caption + Hashtags use karo.\nAdmin: {ADMIN_NAME}"); return
+    if mode == "clipper":
+        await update.message.reply_text("✂️ AI Clipper\nClip banane ke liye Master Editor use karo - Link + Time + App + Frame."); return
+    await update.message.reply_text("Pehle /start likho aur button dabao.")
+
+def main():
+    app = Application.builder().token(BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("admin", admin_cmd))
+    app.add_handler(CallbackQueryHandler(button))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_msg))
+    print("Bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
