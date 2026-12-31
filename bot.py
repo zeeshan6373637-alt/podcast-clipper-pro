@@ -374,7 +374,7 @@ async def handle_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ur = await asyncio.to_thread(translate_text, tr[:450], "en", "ur")
         await msg.edit_text(f"📝 Transcript:\n\nEnglish:\n{tr[:1500]}\n\nUrdu:\n{(ur or '')[:1500]}")
         return
-            if mode == "enhance":
+            if mode == "enhance":    
         url, s, e = parse_link_time(text)
         if not url:
             await update.message.reply_text("Link bhejo."); return
