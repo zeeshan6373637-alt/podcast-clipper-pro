@@ -173,13 +173,24 @@ async def on_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Time mil gaya: " + text + "\nClip ban raha hai...", reply_markup=main_menu())
         context.user_data["mode"] = None
         return
-    if "http" in text:
+        if "http" in text:
         await update.message.reply_text("Link mil gaya. Download ho raha hai...")
         try:
+            import glob
+            for f in glob.glob("/tmp/down.*"):
+                os.remove(f)
             subprocess.run(["yt-dlp", "-o", "/tmp/down.%(ext)s", text.strip()], capture_output=True, timeout=180)
-            await update.message.reply_text("Download ho gaya.", reply_markup=main_menu())
-        except:
-            await update.message.reply_text("Download me masla aaya.", reply_markup=back_home())
+            files = glob.glob("/tmp/down.*")
+            if not files:
+                await update.message.reply_text("File nahi mili. Link dobara bhejo.", reply_markup=back_home())
+                return
+            fp = files[0]
+            if fp.endswith(".mp3"):
+                await update.message.reply_audio(audio=open(fp, "rb"), caption="Download ho gaya.", reply_markup=main_menu())
+            else:
+                await update.message.reply_video(video=open(fp, "rb"), caption="Download ho gaya.", reply_markup=main_menu())
+        except Exception as e:
+            await update.message.reply_text("Download me masla aaya. Dobara bhejo.", reply_markup=back_home())
         context.user_data["mode"] = None
         return
     if mode == "viral" and text:
