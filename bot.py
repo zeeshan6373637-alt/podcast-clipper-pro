@@ -26,10 +26,8 @@ SETTINGS["autodownload"] = "ON"
 SETTINGS["broll"] = "OFF"
 SETTINGS["fslg"] = "ON"
 SETTINGS["frame360"] = "ON"
-
 def is_owner(uid):
     return uid == OWNER_ID
-
 def main_menu():
     kb = []
     kb.append([InlineKeyboardButton("Social Media Downloader", callback_data="downloader")])
@@ -41,13 +39,11 @@ def main_menu():
     kb.append([InlineKeyboardButton("My Jobs", callback_data="myjobs")])
     kb.append([InlineKeyboardButton("Help & Settings", callback_data="help")])
     return InlineKeyboardMarkup(kb)
-
 def back_home():
     kb = []
     kb.append([InlineKeyboardButton("Back", callback_data="back")])
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
-
 def settings_menu():
     kb = []
     kb.append([InlineKeyboardButton("Quality: " + SETTINGS["quality"], callback_data="set_quality")])
@@ -62,7 +58,7 @@ def settings_menu():
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
     def admin_menu():
-    kb    =    []
+    kb = []
     kb.append([InlineKeyboardButton("Add Admin", callback_data="add_admin")])
     kb.append([InlineKeyboardButton("Remove Admin", callback_data="remove_admin")])
     kb.append([InlineKeyboardButton("Ban", callback_data="ban")])
@@ -70,7 +66,6 @@ def settings_menu():
     kb.append([InlineKeyboardButton("Add Credits", callback_data="add_credits")])
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
-
 def find_time(text):
     m = re.findall(r"\d{1,2}:\d{2}", text)
     if len(m) >= 2:
