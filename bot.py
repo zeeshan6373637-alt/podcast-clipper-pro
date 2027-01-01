@@ -1,126 +1,81 @@
 import os
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 TOKEN = os.getenv("BOT_TOKEN")
-OWNER_ID = 9271498236
-ADMIN_IDS = [OWNER_ID]
-
-def is_owner(uid):
-    return uid == OWNER_ID
-
-def is_admin(uid):
-    return uid in ADMIN_IDS
+OWNER_ID = 7123456789
 
 def main_menu():
     kb = [
+        [InlineKeyboardButton("Social Media Downloader", callback_data="downloader")],
         [InlineKeyboardButton("Master Editor", callback_data="master")],
-        [InlineKeyboardButton("Downloader", callback_data="downloader")],
+        [InlineKeyboardButton("AI Clipper", callback_data="clipper")],
         [InlineKeyboardButton("Transcript", callback_data="transcript")],
-        [InlineKeyboardButton("Enhance", callback_data="enhance")],
-        [InlineKeyboardButton("Viral", callback_data="viral")],
-        [InlineKeyboardButton("Admin Panel", callback_data="admin")],
+        [InlineKeyboardButton("Enhance Video", callback_data="enhance")],
+        [InlineKeyboardButton("Viral Analysis", callback_data="viral")],
+        [InlineKeyboardButton("My Jobs", callback_data="myjobs")],
+        [InlineKeyboardButton("Help & Settings", callback_data="help")],
     ]
     return InlineKeyboardMarkup(kb)
 
-def admin_menu():
-    kb = [
-        [InlineKeyboardButton("Add Admin", callback_data="add_admin")],
-        [InlineKeyboardButton("Remove Admin", callback_data="remove_admin")],
-        [InlineKeyboardButton("Ban", callback_data="ban")],
-        [InlineKeyboardButton("Unban", callback_data="unban")],
-        [InlineKeyboardButton("Add Credits", callback_data="add_credits")],
-        [InlineKeyboardButton("Back", callback_data="back")],
-    ]
+def back_home():
+    kb = [[InlineKeyboardButton("Back", callback_data="back")], [InlineKeyboardButton("Home", callback_data="home")]]
     return InlineKeyboardMarkup(kb)
+
+async def send_welcome_voice(update):
+    try:
+        from gtts import gTTS
+        t = gTTS(text="Welcome to Podcast Studio", lang="en")
+        t.save("/tmp/welcome.mp3")
+        await update.message.reply_voice(voice=open("/tmp/welcome.mp3", "rb"))
+    except:
+        pass
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["mode"] = None
-    txt = "Welcome to Podcast Studio Board\nOwner: Muhammad Usman\nNeeche se option chuno."
-    if update.message:
-        await update.message.reply_text(txt, reply_markup=main_menu())
-    else:
-        await update.callback_query.edit_message_text(txt, reply_markup=main_menu())
+    txt = "Podcast Studio Board\nFree\nPaste a video link or choose a tool.\nOwner: Muhammad Usman"
+    if update.callback_query:
+        q = update.callback_query
+        try:
+            await q.edit_message_text(txt, reply_markup=main_menu())
+        except:
+            await q.message.reply_text(txt, reply_markup=main_menu())
+        return
+    await send_welcome_voice(update)
+    await update.message.reply_text(txt, reply_markup=main_menu())
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     data = q.data
-    uid = q.from_user.id
-    if data == "back":
+    if data in ["back", "home"]:
         await start(update, context)
         return
-    if data == "admin":
-        if not is_admin(uid):
-            await q.edit_message_text("Ye sirf Admin ke liye hai.", reply_markup=main_menu())
-            return
-        await q.edit_message_text("Admin Panel", reply_markup=admin_menu())
-        return
-    if data in ["add_admin", "remove_admin", "ban", "unban", "add_credits"]:
-        if not is_owner(uid):
-            await q.edit_message_text("Ye sirf Owner ke liye hai.", reply_markup=admin_menu())
-            return
-        context.user_data["mode"] = data
-        await q.edit_message_text("ID bhejo.")
-        return
     if data == "master":
-        await q.edit_message_text("Master Editor: Apni file ya text bhejo.", reply_markup=main_menu())
+        kb = [
+            [InlineKeyboardButton("File + Timestamp", callback_data="master_ts")],
+            [InlineKeyboardButton("Timestamp", callback_data="master_ts")],
+            [InlineKeyboardButton("B-Roll", callback_data="broll")],
+            [InlineKeyboardButton("Captions", callback_data="captions")],
+            [InlineKeyboardButton("360 Frame", callback_data="frame360")],
+            [InlineKeyboardButton("Back", callback_data="back")],
+        ]
+        await q.edit_message_text("Master Editor\nPehle file bhejo.", reply_markup=InlineKeyboardMarkup(kb))
         return
-    if data == "downloader":
-        await q.edit_message_text("Downloader: Link bhejo.", reply_markup=main_menu())
+    if data == "frame360":
+        await q.edit_message_text("360 Frame\nFrame select ho gaya. Center / Zoom / Wide me video banegi.", reply_markup=back_home())
         return
-    if data == "transcript":
-        await q.edit_message_text("Transcript: Audio ya video bhejo.", reply_markup=main_menu())
+    if data == "broll":
+        await q.edit_message_text("B-Roll\nAb B-Roll wali video ya photo bhejo.", reply_markup=back_home())
         return
-    if data == "enhance":
-        await q.edit_message_text("Enhance: Audio ya text bhejo.", reply_markup=main_menu())
+    if data == "captions":
+        await q.edit_message_text("Captions ON ho gaye.", reply_markup=back_home())
         return
-    if data == "viral":
-        await q.edit_message_text("Viral: Apna topic bhejo.", reply_markup=main_menu())
-        return
-
-async def on_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    mode = context.user_data.get("mode")
-    uid = update.message.from_user.id
-    text = update.message.text or ""
-    if mode == "add_admin" and is_owner(uid):
-        if text.strip().isdigit():
-            aid = int(text.strip())
-            if aid not in ADMIN_IDS:
-                ADMIN_IDS.append(aid)
-            await update.message.reply_text("Admin add ho gaya.")
-        if not text.strip().isdigit():
-            await update.message.reply_text("ID galat.")
-        context.user_data["mode"] = None
-        return
-    if mode == "remove_admin" and is_owner(uid):
-        if text.strip().isdigit():
-            aid = int(text.strip())
-            ADMIN_IDS[:] = [x for x in ADMIN_IDS if x != aid]
-            await update.message.reply_text("Admin se hata diya.")
-        if not text.strip().isdigit():
-            await update.message.reply_text("ID galat.")
-        context.user_data["mode"] = None
-        return
-    if mode == "ban" and is_owner(uid):
-        await update.message.reply_text("Ban ho gaya.")
-        context.user_data["mode"] = None
-        return
-    if mode == "unban" and is_owner(uid):
-        await update.message.reply_text("Unban ho gaya.")
-        context.user_data["mode"] = None
-        return
-    if mode == "add_credits" and is_owner(uid):
-        await update.message.reply_text("Credits add ho gaye.")
-        context.user_data["mode"] = None
-        return
-    await update.message.reply_text("Mujhe /start likh kar menu kholo.", reply_markup=main_menu())
+    await q.edit_message_text("Ye button Part 2 me poora hoga.", reply_markup=back_home())
 
 def main():
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(on_button))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_msg))
     print("Bot is running...")
     app.run_polling()
 
