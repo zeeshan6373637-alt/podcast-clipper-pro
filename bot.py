@@ -62,7 +62,7 @@ def settings_menu():
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
     def admin_menu():
-    kb = []
+    kb    =    []
     kb.append([InlineKeyboardButton("Add Admin", callback_data="add_admin")])
     kb.append([InlineKeyboardButton("Remove Admin", callback_data="remove_admin")])
     kb.append([InlineKeyboardButton("Ban", callback_data="ban")])
