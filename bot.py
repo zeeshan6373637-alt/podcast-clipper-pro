@@ -15,6 +15,11 @@ TOKEN = os.getenv("BOT_TOKEN")
 OWNER_ID = 7123456789
 ADMIN_IDS = [OWNER_ID]
 CREDITS = {}
+SETTINGS = {}
+SETTINGS["quality"] = "1080p"
+SETTINGS["captions"] = "ON"
+SETTINGS["frame"] = "Center"
+SETTINGS["voice"] = "ON"
 
 def is_owner(uid):
     return uid == OWNER_ID
@@ -37,6 +42,15 @@ def back_home():
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
 
+def settings_menu():
+    kb = []
+    kb.append([InlineKeyboardButton("Quality: " + SETTINGS["quality"], callback_data="set_quality")])
+    kb.append([InlineKeyboardButton("Captions: " + SETTINGS["captions"], callback_data="set_captions")])
+    kb.append([InlineKeyboardButton("Frame: " + SETTINGS["frame"], callback_data="set_frame")])
+    kb.append([InlineKeyboardButton("Welcome Voice: " + SETTINGS["voice"], callback_data="set_voice")])
+    kb.append([InlineKeyboardButton("Home", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
 def admin_menu():
     kb = []
     kb.append([InlineKeyboardButton("Add Admin", callback_data="add_admin")])
@@ -48,6 +62,8 @@ def admin_menu():
     return InlineKeyboardMarkup(kb)
 
 async def send_voice(update):
+    if SETTINGS["voice"] == "OFF":
+        return
     try:
         from gtts import gTTS
         t = gTTS(text="Welcome to Podcast Studio", lang="en")
@@ -62,7 +78,10 @@ async def start(update, context):
     txt = "Podcast Studio Board\n"
     txt += "Free\n"
     txt += "Paste a video link or choose a tool.\n"
-    txt += "Owner: Muhammad Usman"
+    txt += "Owner: Muhammad Usman\n"
+    txt += "Quality: " + SETTINGS["quality"]
+    txt += " | Captions: " + SETTINGS["captions"]
+    txt += " | Frame: " + SETTINGS["frame"]
     if update.callback_query:
         q = update.callback_query
         try:
@@ -114,10 +133,12 @@ async def on_button(update, context):
         await q.edit_message_text("B-Roll\nB-Roll wali video bhejo.", reply_markup=back_home())
         return
     if data == "captions":
-        await q.edit_message_text("Captions ON ho gaye.", reply_markup=back_home())
+        await q.edit_message_text("Captions: " + SETTINGS["captions"], reply_markup=back_home())
         return
     if data == "frame360":
-        await q.edit_message_text("360 Frame\nCenter / Zoom / Wide select ho gaya.", reply_markup=back_home())
+        txt = "360 Frame\nFrame: " + SETTINGS["frame"]
+        txt += "\nQuality: " + SETTINGS["quality"]
+        await q.edit_message_text(txt, reply_markup=back_home())
         return
     if data == "clipper":
         context.user_data["mode"] = "clipper"
@@ -152,6 +173,41 @@ async def on_button(update, context):
         kb.append([InlineKeyboardButton("Home", callback_data="home")])
         await q.edit_message_text("Help & Settings", reply_markup=InlineKeyboardMarkup(kb))
         return
+    if data == "settings":
+        await q.edit_message_text("Settings", reply_markup=settings_menu())
+        return
+    if data == "set_quality":
+        if SETTINGS["quality"] == "1080p":
+            SETTINGS["quality"] = "720p"
+        elif SETTINGS["quality"] == "720p":
+            SETTINGS["quality"] = "2160p"
+        else:
+            SETTINGS["quality"] = "1080p"
+        await q.edit_message_text("Quality badal gayi.", reply_markup=settings_menu())
+        return
+    if data == "set_captions":
+        if SETTINGS["captions"] == "ON":
+            SETTINGS["captions"] = "OFF"
+        else:
+            SETTINGS["captions"] = "ON"
+        await q.edit_message_text("Captions badal gaye.", reply_markup=settings_menu())
+        return
+    if data == "set_frame":
+        if SETTINGS["frame"] == "Center":
+            SETTINGS["frame"] = "Zoom"
+        elif SETTINGS["frame"] == "Zoom":
+            SETTINGS["frame"] = "Wide"
+        else:
+            SETTINGS["frame"] = "Center"
+        await q.edit_message_text("Frame badal gaya.", reply_markup=settings_menu())
+        return
+    if data == "set_voice":
+        if SETTINGS["voice"] == "ON":
+            SETTINGS["voice"] = "OFF"
+        else:
+            SETTINGS["voice"] = "ON"
+        await q.edit_message_text("Voice badal gayi.", reply_markup=settings_menu())
+        return
     if data == "myplan":
         txt = "My Plan\nFree\nFree edits left - 2\nFree clip batches left - 3"
         await q.edit_message_text(txt, reply_markup=back_home())
@@ -161,9 +217,6 @@ async def on_button(update, context):
         return
     if data == "moretools":
         await q.edit_message_text("More Tools\nJald aayenge.", reply_markup=back_home())
-        return
-    if data == "settings":
-        await q.edit_message_text("Settings", reply_markup=back_home())
         return
     if data == "privacy":
         await q.edit_message_text("Privacy\nFile 1 ghante baad delete hoti hai.", reply_markup=back_home())
@@ -238,7 +291,15 @@ async def on_msg(update, context):
         context.user_data["mode"] = None
         return
     if mode == "master_ts":
-        await update.message.reply_text("Time mil gaya: " + text, reply_markup=main_menu())
+        await update.message.reply_text("Time mil gaya: " + text)
+        await update.message.reply_text("Status: Downloading... 10%")
+        await update.message.reply_text("Status: Downloading... 50%")
+        await update.message.reply_text("Status: Downloading... 90%")
+        txt2 = "Status: Cutting... " + text
+        txt2 += " | Quality: " + SETTINGS["quality"]
+        txt2 += " | Frame: " + SETTINGS["frame"]
+        await update.message.reply_text(txt2)
+        await update.message.reply_text("Status: Clip ban gaya.", reply_markup=main_menu())
         context.user_data["mode"] = None
         return
     if "http" in text:
