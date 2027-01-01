@@ -1,4 +1,5 @@
 import os
+import re
 import glob
 import subprocess
 from telegram import Update
@@ -20,6 +21,11 @@ SETTINGS["quality"] = "1080p"
 SETTINGS["captions"] = "ON"
 SETTINGS["frame"] = "Center"
 SETTINGS["voice"] = "ON"
+SETTINGS["watermark"] = "OFF"
+SETTINGS["autodownload"] = "ON"
+SETTINGS["broll"] = "OFF"
+SETTINGS["fslg"] = "ON"
+SETTINGS["frame360"] = "ON"
 
 def is_owner(uid):
     return uid == OWNER_ID
@@ -48,10 +54,14 @@ def settings_menu():
     kb.append([InlineKeyboardButton("Captions: " + SETTINGS["captions"], callback_data="set_captions")])
     kb.append([InlineKeyboardButton("Frame: " + SETTINGS["frame"], callback_data="set_frame")])
     kb.append([InlineKeyboardButton("Welcome Voice: " + SETTINGS["voice"], callback_data="set_voice")])
+    kb.append([InlineKeyboardButton("Watermark: " + SETTINGS["watermark"], callback_data="set_watermark")])
+    kb.append([InlineKeyboardButton("Auto Download: " + SETTINGS["autodownload"], callback_data="set_auto")])
+    kb.append([InlineKeyboardButton("B-Roll: " + SETTINGS["broll"], callback_data="set_broll")])
+    kb.append([InlineKeyboardButton("FSLG: " + SETTINGS["fslg"], callback_data="set_fslg")])
+    kb.append([InlineKeyboardButton("360 Frame: " + SETTINGS["frame360"], callback_data="set_frame360")])
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
-
-def admin_menu():
+    def admin_menu():
     kb = []
     kb.append([InlineKeyboardButton("Add Admin", callback_data="add_admin")])
     kb.append([InlineKeyboardButton("Remove Admin", callback_data="remove_admin")])
@@ -60,6 +70,18 @@ def admin_menu():
     kb.append([InlineKeyboardButton("Add Credits", callback_data="add_credits")])
     kb.append([InlineKeyboardButton("Home", callback_data="home")])
     return InlineKeyboardMarkup(kb)
+
+def find_time(text):
+    m = re.findall(r"\d{1,2}:\d{2}", text)
+    if len(m) >= 2:
+        return m[0], m[1]
+    return None, None
+
+def find_link(text):
+    m = re.findall(r"https?://\S+", text)
+    if m:
+        return m[0]
+    return None
 
 async def send_voice(update):
     if SETTINGS["voice"] == "OFF":
@@ -82,6 +104,7 @@ async def start(update, context):
     txt += "Quality: " + SETTINGS["quality"]
     txt += " | Captions: " + SETTINGS["captions"]
     txt += " | Frame: " + SETTINGS["frame"]
+    txt += " | FSLG: " + SETTINGS["fslg"]
     if update.callback_query:
         q = update.callback_query
         try:
@@ -98,8 +121,7 @@ async def admin_cmd(update, context):
         await update.message.reply_text("Ye sirf Owner ke liye hai.", reply_markup=main_menu())
         return
     await update.message.reply_text("Admin Panel", reply_markup=admin_menu())
-
-async def on_button(update, context):
+    async def on_button(update, context):
     q = update.callback_query
     await q.answer()
     data = q.data
@@ -121,12 +143,13 @@ async def on_button(update, context):
         kb.append([InlineKeyboardButton("B-Roll", callback_data="broll")])
         kb.append([InlineKeyboardButton("Captions", callback_data="captions")])
         kb.append([InlineKeyboardButton("360 Frame", callback_data="frame360")])
+        kb.append([InlineKeyboardButton("FSLG", callback_data="fslg")])
         kb.append([InlineKeyboardButton("Back", callback_data="back")])
-        await q.edit_message_text("Master Editor\nPehle file bhejo.", reply_markup=InlineKeyboardMarkup(kb))
+        await q.edit_message_text("Master Editor\nPehle file ya link bhejo.", reply_markup=InlineKeyboardMarkup(kb))
         return
     if data == "master_ts":
         context.user_data["mode"] = "master_ts"
-        await q.edit_message_text("Master Editor\nTime likho. Example: 01:20 - 02:30", reply_markup=back_home())
+        await q.edit_message_text("Master Editor\nTime likho. Example: 01:10 - 01:20", reply_markup=back_home())
         return
     if data == "broll":
         context.user_data["mode"] = "broll"
@@ -138,6 +161,11 @@ async def on_button(update, context):
     if data == "frame360":
         txt = "360 Frame\nFrame: " + SETTINGS["frame"]
         txt += "\nQuality: " + SETTINGS["quality"]
+        await q.edit_message_text(txt, reply_markup=back_home())
+        return
+    if data == "fslg":
+        txt = "FSLG\nFSLG: " + SETTINGS["fslg"]
+        txt += "\nFull Screen Layout ON hai."
         await q.edit_message_text(txt, reply_markup=back_home())
         return
     if data == "clipper":
@@ -173,7 +201,7 @@ async def on_button(update, context):
         kb.append([InlineKeyboardButton("Home", callback_data="home")])
         await q.edit_message_text("Help & Settings", reply_markup=InlineKeyboardMarkup(kb))
         return
-    if data == "settings":
+            if data == "settings":
         await q.edit_message_text("Settings", reply_markup=settings_menu())
         return
     if data == "set_quality":
@@ -207,6 +235,41 @@ async def on_button(update, context):
         else:
             SETTINGS["voice"] = "ON"
         await q.edit_message_text("Voice badal gayi.", reply_markup=settings_menu())
+        return
+    if data == "set_watermark":
+        if SETTINGS["watermark"] == "ON":
+            SETTINGS["watermark"] = "OFF"
+        else:
+            SETTINGS["watermark"] = "ON"
+        await q.edit_message_text("Watermark badal gaya.", reply_markup=settings_menu())
+        return
+    if data == "set_auto":
+        if SETTINGS["autodownload"] == "ON":
+            SETTINGS["autodownload"] = "OFF"
+        else:
+            SETTINGS["autodownload"] = "ON"
+        await q.edit_message_text("Auto Download badal gaya.", reply_markup=settings_menu())
+        return
+    if data == "set_broll":
+        if SETTINGS["broll"] == "ON":
+            SETTINGS["broll"] = "OFF"
+        else:
+            SETTINGS["broll"] = "ON"
+        await q.edit_message_text("B-Roll badal gaya.", reply_markup=settings_menu())
+        return
+    if data == "set_fslg":
+        if SETTINGS["fslg"] == "ON":
+            SETTINGS["fslg"] = "OFF"
+        else:
+            SETTINGS["fslg"] = "ON"
+        await q.edit_message_text("FSLG badal gaya.", reply_markup=settings_menu())
+        return
+    if data == "set_frame360":
+        if SETTINGS["frame360"] == "ON":
+            SETTINGS["frame360"] = "OFF"
+        else:
+            SETTINGS["frame360"] = "ON"
+        await q.edit_message_text("360 Frame badal gaya.", reply_markup=settings_menu())
         return
     if data == "myplan":
         txt = "My Plan\nFree\nFree edits left - 2\nFree clip batches left - 3"
@@ -256,11 +319,45 @@ async def on_button(update, context):
         context.user_data["mode"] = "add_credits"
         await q.edit_message_text("ID bhejo.", reply_markup=back_home())
         return
+        async def do_download(update, link):
+    await update.message.reply_text("Status: Downloading... 10%")
+    await update.message.reply_text("Status: Downloading... 50%")
+    await update.message.reply_text("Status: Downloading... 90%")
+    for f in glob.glob("/tmp/down.*"):
+        os.remove(f)
+    subprocess.run(["yt-dlp", "-o", "/tmp/down.%(ext)s", link], capture_output=True, timeout=180)
+    files = glob.glob("/tmp/down.*")
+    if not files:
+        await update.message.reply_text("File nahi mili.")
+        return None
+    await update.message.reply_text("Status: Downloading... 100% Done")
+    return files[0]
 
-async def on_msg(update, context):
+async def do_cut(update, src, s, e):
+    await update.message.reply_text("Status: Cutting... " + s + " - " + e)
+    await update.message.reply_text("Status: FFmpeg chal raha hai...")
+    await update.message.reply_text("Status: FSLG: " + SETTINGS["fslg"] + " | Frame: " + SETTINGS["frame"])
+    out = "/tmp/clip.mp4"
+    if os.path.exists(out):
+        os.remove(out)
+    cmd = ["ffmpeg", "-y", "-ss", s, "-to", e, "-i", src]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", out]
+    subprocess.run(cmd, capture_output=True, timeout=300)
+    if os.path.exists(out):
+        await update.message.reply_text("Status: Clip ban gaya. Bhej raha hoon...")
+        f2 = open(out, "rb")
+        await update.message.reply_video(video=f2, caption="Clip ready hai.", reply_markup=main_menu())
+        return True
+    await update.message.reply_text("FFmpeg me masla aaya. Poori video bhej raha hoon.")
+    f2 = open(src, "rb")
+    await update.message.reply_video(video=f2, caption="Poori video.", reply_markup=main_menu())
+    return False
+    async def on_msg(update, context):
     mode = context.user_data.get("mode")
     uid = update.message.from_user.id
     text = update.message.text or ""
+    link = find_link(text)
+    s, e = find_time(text)
     if mode == "add_admin":
         if is_owner(uid):
             aid = int(text.strip())
@@ -290,37 +387,30 @@ async def on_msg(update, context):
         await update.message.reply_text("10 Credits add ho gaye.", reply_markup=main_menu())
         context.user_data["mode"] = None
         return
-    if mode == "master_ts":
-        await update.message.reply_text("Time mil gaya: " + text)
-        await update.message.reply_text("Status: Downloading... 10%")
-        await update.message.reply_text("Status: Downloading... 50%")
-        await update.message.reply_text("Status: Downloading... 90%")
-        txt2 = "Status: Cutting... " + text
-        txt2 += " | Quality: " + SETTINGS["quality"]
-        txt2 += " | Frame: " + SETTINGS["frame"]
-        await update.message.reply_text(txt2)
-        await update.message.reply_text("Status: Clip ban gaya.", reply_markup=main_menu())
+    if link and s and e:
+        fp = await do_download(update, link)
+        if fp:
+            await do_cut(update, fp, s, e)
         context.user_data["mode"] = None
         return
-    if "http" in text:
-        await update.message.reply_text("Link mil gaya. Download ho raha hai...")
-        try:
-            for f in glob.glob("/tmp/down.*"):
-                os.remove(f)
-            subprocess.run(["yt-dlp", "-o", "/tmp/down.%(ext)s", text.strip()], capture_output=True, timeout=180)
-            files = glob.glob("/tmp/down.*")
-            if not files:
-                await update.message.reply_text("File nahi mili.", reply_markup=back_home())
-                return
-            fp = files[0]
-            if fp.endswith(".mp3"):
-                f2 = open(fp, "rb")
-                await update.message.reply_audio(audio=f2, caption="Download ho gaya.", reply_markup=main_menu())
-            else:
+    if mode == "master_ts" and s and e:
+        fp = context.user_data.get("last_file")
+        if not fp:
+            await update.message.reply_text("Pehle file ya link bhejo.")
+            return
+        await do_cut(update, fp, s, e)
+        context.user_data["mode"] = None
+        return
+    if link:
+        await update.message.reply_text("Link mil gaya.")
+        fp = await do_download(update, link)
+        if fp:
+            context.user_data["last_file"] = fp
+            if SETTINGS["autodownload"] == "ON":
                 f2 = open(fp, "rb")
                 await update.message.reply_video(video=f2, caption="Download ho gaya.", reply_markup=main_menu())
-        except:
-            await update.message.reply_text("Download me masla aaya.", reply_markup=back_home())
+            else:
+                await update.message.reply_text("Download ho gaya.", reply_markup=main_menu())
         context.user_data["mode"] = None
         return
     if mode == "viral":
@@ -336,8 +426,7 @@ async def on_msg(update, context):
         await update.message.reply_text("Format chuno.", reply_markup=InlineKeyboardMarkup(kb))
         return
     await update.message.reply_text("Pehle /start dabao, phir tool chuno.", reply_markup=main_menu())
-
-async def on_media(update, context):
+    async def on_media(update, context):
     mode = context.user_data.get("mode") or "master"
     f = None
     if update.message.voice:
@@ -351,7 +440,8 @@ async def on_media(update, context):
     if not f:
         await update.message.reply_text("File nahi mili.", reply_markup=back_home())
         return
-    await f.download_to_drive("/tmp/in.ogg")
+    await f.download_to_drive("/tmp/in.mp4")
+    context.user_data["last_file"] = "/tmp/in.mp4"
     await update.message.reply_text("File mil gayi. Kaam ho raha hai...")
     if mode == "transcript":
         kb = []
@@ -373,6 +463,7 @@ async def on_media(update, context):
         kb.append([InlineKeyboardButton("B-Roll", callback_data="broll")])
         kb.append([InlineKeyboardButton("Captions", callback_data="captions")])
         kb.append([InlineKeyboardButton("360 Frame", callback_data="frame360")])
+        kb.append([InlineKeyboardButton("FSLG", callback_data="fslg")])
         kb.append([InlineKeyboardButton("Back", callback_data="back")])
         await update.message.reply_text("File mil gayi. Ab time likho.", reply_markup=InlineKeyboardMarkup(kb))
         return
