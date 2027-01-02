@@ -67,7 +67,15 @@ def beep_menu():
 def find_link(text):
     m = re.search(r"https?://\S+", text)
     if m:
-        return m.group(0)
+        link = m.group(0)
+        # YouTube Shorts ko normal link banao, taake yt-dlp samajh jaye
+        if "youtube.com/shorts/" in link:
+            vid = link.split("shorts/")[1].split("?")[0].split("/")[0]
+            link = "https://www.youtube.com/watch?v=" + vid
+        if "youtu.be/" in link:
+            vid = link.split("youtu.be/")[1].split("?")[0].split("/")[0]
+            link = "https://www.youtube.com/watch?v=" + vid
+        return link
     return None
 
 def find_time(text):
@@ -93,12 +101,18 @@ def clean_tmp():
 def dl_video(link):
     clean_tmp()
     out = "/tmp/down.%(ext)s"
-    r = subprocess.run(["yt-dlp", "-f", "mp4", "-o", out, link], capture_output=True, text=True, timeout=300)
-    if r.returncode != 0:
-        return None
-    for f in os.listdir("/tmp"):
-        if f.startswith("down."):
-            return os.path.join("/tmp", f)
+    tries = []
+    tries.append(["yt-dlp", "-f", "mp4/best", "--no-playlist", "--user-agent", "Mozilla/5.0", "-o", out, link])
+    tries.append(["yt-dlp", "-f", "best", "--no-playlist", "--user-agent", "Mozilla/5.0", "-o", out, link])
+    tries.append(["yt-dlp", "-f", "mp4", "--no-playlist", "--user-agent", "Mozilla/5.0", "--extractor-args", "youtube:player_client=android", "-o", out, link])
+    for cmd in tries:
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            for f in os.listdir("/tmp"):
+                if f.startswith("down."):
+                    return os.path.join("/tmp", f)
+        except:
+            continue
     return None
 
 async def start(update, context):
