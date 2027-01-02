@@ -1,5 +1,6 @@
 import os
 import re
+import socket
 import subprocess
 from telegram import Update
 from telegram import InlineKeyboardButton
@@ -68,7 +69,6 @@ def find_link(text):
     m = re.search(r"https?://\S+", text)
     if m:
         link = m.group(0)
-        # YouTube Shorts ko normal link banao, taake yt-dlp samajh jaye
         if "youtube.com/shorts/" in link:
             vid = link.split("shorts/")[1].split("?")[0].split("/")[0]
             link = "https://www.youtube.com/watch?v=" + vid
@@ -362,13 +362,19 @@ async def on_message(update, context):
     except Exception as ex:
         await update.message.reply_text("Error: " + str(ex))
 
-def main():
-    app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(on_button))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
-    print("Bot is running...")
-    app.run_polling()
+def local_api_on():
+    try:
+        s = socket.create_connection(("127.0.0.1", 8081), timeout=2)
+        s.close()
+        return True
+    except:
+        return False
 
-if __name__ == "__main__":
-    main()
+def main():
+    if local_api_on():
+        print("Local API ON - 2GB mode")
+        app = Application.builder().token(TOKEN).base_url("http://127.0.0.1:8081/bot").base_file_url("http://127.0.0.1:8081/file/bot").build()
+    else:
+        print("Local API OFF - normal mode, bot will still run")
+        app = Application.builder().token(TOKEN).build()
+    app.a
